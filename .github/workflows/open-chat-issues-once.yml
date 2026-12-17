@@ -1,0 +1,38 @@
+name: Open verified chat issues once
+
+on:
+  schedule:
+    - cron: '0 15 17 12 *'
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: open-chat-issues-once
+  cancel-in-progress: false
+
+jobs:
+  open-issues:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v6
+      - name: Recheck upstream and open only unfixed reports
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{ secrets.UPSTREAM_ISSUE_TOKEN }}
+          script: |
+            const run = require('./.github/scripts/open-chat-issues-once.cjs');
+            await run({ github, core });
+      - name: Disable this one-time workflow
+        if: always()
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            await github.rest.actions.disableWorkflow({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'open-chat-issues-once.yml',
+            });
